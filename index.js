@@ -108,7 +108,7 @@ app.get("/user", authenticateToken, async (req, res) => {
 });
 
 // CHANGE PASSWORD
-app.put("/user/password", authenticateToken, async (req, res) => {
+app.patch("/user/password", authenticateToken, async (req, res) => {
   try {
     const { oldPassword, newPassword } = req.body;
     if (!oldPassword || !newPassword) return res.status(400).json({ error: "Old and new passwords are required" });
@@ -160,6 +160,8 @@ app.put("/user/pet-nickname", authenticateToken, async (req, res) => {
     res.status(500).json({ error: "Server error" });
   }
 });
+
+
 
 // ======== PETS ENDPOINTS ========
 
@@ -215,6 +217,53 @@ app.post("/pets/seed", authenticateToken, async (req, res) => {
     res.json({ message: "Seeded successfully", insertedCount: result.insertedIds.length });
   } catch (error) {
     console.error("Seed error:", error);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// UPDATE PET (authenticated)
+app.patch("/pets/:id", authenticateToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const updateData = req.body;
+    const petsCollection = db.collection(PETS_COLLECTION);
+    
+    let filter;
+    if (ObjectId.isValid(id)) {
+      filter = { _id: new ObjectId(id) };
+    } else {
+      filter = { id: parseInt(id) };
+    }
+
+    const result = await petsCollection.updateOne(filter, { $set: updateData });
+    if (result.matchedCount === 0) {
+      return res.status(404).json({ error: "Pet not found" });
+    }
+
+    res.json({ message: "Pet updated successfully" });
+  } catch (error) {
+    console.error("Update pet error:", error);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// CREATE NEW PET (authenticated)
+app.post("/pets", authenticateToken, async (req, res) => {
+  try {
+    const newPet = req.body;
+    if (!newPet || !newPet.name) {
+      return res.status(400).json({ error: "Pet name is required" });
+    }
+
+    const petsCollection = db.collection(PETS_COLLECTION);
+    const result = await petsCollection.insertOne(newPet);
+    res.status(201).json({ 
+      message: "Pet created successfully", 
+      petId: result.insertedId.toString(),
+      pet: { ...newPet, _id: result.insertedId }
+    });
+  } catch (error) {
+    console.error("Create pet error:", error);
     res.status(500).json({ error: "Server error" });
   }
 });
